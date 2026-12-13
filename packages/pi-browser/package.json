@@ -1,0 +1,33 @@
+{
+  "name": "@maxdswain/pi-browser",
+  "version": "0.1.0",
+  "description": "Drive Chromium from Pi with Playwright to debug web apps, inspect console and network events, and take screenshots.",
+  "keywords": ["pi-package", "pi-extension", "playwright", "chromium"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maxdswain/pi-extensions.git",
+    "directory": "packages/pi-browser"
+  },
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "files": ["src", "README.md"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "diff": "8.0.4",
+    "playwright-chromium": "1.66.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "typebox": "1.3.27"
+  }
+}

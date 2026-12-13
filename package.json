@@ -1,0 +1,20 @@
+{
+  "name": "@maxdswain/pi-extensions",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "pi": {
+    "extensions": ["./packages/pi-browser/src/index.ts"]
+  },
+  "allowScripts": {
+    "playwright-chromium@1.66.0": true
+  },
+  "scripts": {
+    "check": "npm run check --workspaces",
+    "test": "npm test --workspaces"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^6.0.2"
+  }
+}
