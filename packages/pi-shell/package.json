@@ -1,0 +1,27 @@
+{
+  "name": "@maxdswain/pi-shell",
+  "version": "0.1.0",
+  "description": "Tell Pi's model which shell runs commands in each built-in shell tool.",
+  "keywords": ["pi-package", "pi-extension", "shell", "powershell"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maxdswain/pi-extensions.git",
+    "directory": "packages/pi-shell"
+  },
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "files": ["src", "README.md"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0"
+  }
+}

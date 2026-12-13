@@ -3,6 +3,7 @@
 | Package | Description |
 | --- | --- |
 | [@maxdswain/pi-browser](./packages/pi-browser/) | Drive Chromium from Pi, inspect console and network activity, and take screenshots. |
+| [@maxdswain/pi-shell](./packages/pi-shell/) | Identify Bash, Zsh, Windows PowerShell 5.1, or PowerShell 7 and fall back to PowerShell on Windows when Bash is missing. |
 
 ## Install
 
@@ -10,7 +11,7 @@
 pi install git:github.com/maxdswain/pi-extensions
 ```
 
-Pi's default npm installer installs Playwright and downloads its matching Chromium build. Restart Pi or run `/reload`, then use `/browser on`. If you already load the browser extension from `pi-config`, disable that copy first to avoid duplicate tools.
+Pi's default npm installer installs Playwright and downloads its matching Chromium build. Restart Pi or run `/reload`. Shell detection runs automatically. Use `/browser on` to enable the browser tools. If you already load the browser extension from `pi-config`, disable that copy first to avoid duplicate tools.
 
 ## Development
 
@@ -22,6 +23,7 @@ npm run hooks:install
 npm run check
 npm test
 pi -e ./packages/pi-browser
+pi -e ./packages/pi-shell
 ```
 
 Run `npm run hooks:install` once per clone to install [prek](https://prek.j178.dev/)'s `commit-msg` hook. It checks [Conventional Commits](https://www.conventionalcommits.org/) before Git creates the commit, for example `fix(browser): handle stale element refs`. See `committed.toml` for allowed types.
