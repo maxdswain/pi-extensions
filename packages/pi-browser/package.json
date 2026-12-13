@@ -1,6 +1,7 @@
 {
   "name": "@maxdswain/pi-browser",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Drive Chromium from Pi with Playwright to debug web apps, inspect console and network events, and take screenshots.",
   "keywords": ["pi-package", "pi-extension", "playwright", "chromium"],
   "repository": {
