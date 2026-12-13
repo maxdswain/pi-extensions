@@ -19,7 +19,9 @@ const navigateSchema = Type.Object({
   includeRefs,
 }, { additionalProperties: false });
 
-async function navigate(page: Page, params: Static<typeof navigateSchema>, signal?: AbortSignal) {
+export type NavigateParams = Static<typeof navigateSchema>;
+
+async function navigate(page: Page, params: NavigateParams, signal?: AbortSignal) {
   const { action, waitUntil = "domcontentloaded", timeoutMs = NAVIGATION_MS } = params;
   const options = { waitUntil, timeout: timeoutMs, signal };
   if (action === "goto") {

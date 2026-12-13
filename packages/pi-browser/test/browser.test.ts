@@ -1,71 +1,104 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import type { Page } from "playwright-chromium";
+import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
-import browserExtension from "../src/index.ts";
-import { Diagnostics } from "../src/diagnostics.ts";
+import { activeTool, startSession } from "../../../test/session.ts";
+import browserExtension, { type NavigateParams } from "../src/index.ts";
+import { Diagnostics, type logsSchema } from "../src/diagnostics.ts";
+import type { interactSchema } from "../src/interact.ts";
+import type { snapshotSchema } from "../src/snapshot.ts";
 import { MAX_BYTES } from "../src/output.ts";
 
-function setup(entries = []) {
-  const tools = new Map();
-  const events = new Map();
-  const commands = new Map();
-  let active = ["read"];
-  const ctx = { sessionManager: { getBranch: () => entries }, ui: { notify() {} } };
-  browserExtension({
-    registerTool(tool) {
-      tools.set(tool.name, tool);
-      if (tool.defaultActive !== false) active.push(tool.name);
-    },
-    registerCommand: (name, command) => commands.set(name, command),
-    on: (name, handler) => events.set(name, handler),
-    getActiveTools: () => active,
-    setActiveTools: (names) => { active = names; },
-    appendEntry: (customType, data) => entries.push({ type: "custom", customType, data }),
-  });
-  return {
-    active: () => active,
-    tools,
-    event: (name) => events.get(name)({}, ctx),
-    command: (args) => commands.get("browser").handler(args, ctx),
-    async run(name, params = {}, signal) {
-      const result = await tools.get(name).execute("test", params, signal);
-      assert.ok(Buffer.byteLength(result.content[0].text) <= MAX_BYTES);
-      assert.ok(Buffer.byteLength(JSON.stringify(result.details)) <= MAX_BYTES);
-      return result;
-    },
-  };
+type LogParams = Static<typeof logsSchema>;
+type Interaction = Static<typeof interactSchema>;
+type Inputs = {
+  browser_navigate: NavigateParams;
+  browser_interact: Interaction;
+  browser_eval: { expression: string };
+  browser_logs: LogParams;
+  browser_snapshot: Static<typeof snapshotSchema>;
+  browser_screenshot: { fullPage?: boolean };
+};
+const names = [
+  "browser_navigate", "browser_interact", "browser_eval", "browser_logs", "browser_snapshot", "browser_screenshot",
+] satisfies (keyof Inputs)[];
+
+// Pi exposes dynamic tool details. Validate nested data before making typed assertions.
+const logEntries = Type.Array(Type.Object({
+  id: Type.Integer(), source: Type.Enum(["network", "console"]), text: Type.Optional(Type.String()),
+  status: Type.Optional(Type.Integer()), durationMs: Type.Optional(Type.Number()), failure: Type.Optional(Type.String()),
+}));
+function entries({ details }: { details: Record<string, unknown> }) {
+  Value.Assert(logEntries, details.entries);
+  return details.entries;
 }
 
-async function browser(t) {
-  const profile = mkdtempSync(join(tmpdir(), "pi-browser-test-"));
-  const env = process.env;
-  process.env = { ...env, PI_BROWSER_PROFILE: profile, PI_BROWSER_HEADFUL: "" };
-  const pi = setup();
-  process.env = env;
-  t.after(async () => {
-    await pi.event("session_shutdown");
-    rmSync(profile, { recursive: true, force: true });
-  });
-  await pi.event("session_start");
-  await pi.command("on");
-  return pi;
+function summary({ details }: { details: Record<string, unknown> }) {
+  Value.Assert(Type.Object({
+    consoleErrors: Type.Integer(), failedRequests: Type.Integer(), failedIds: Type.Array(Type.Integer()),
+  }), details.summary);
+  return details.summary;
 }
 
-test("Pi registrations use compact enums and validate both interaction forms", () => {
-  const { tools, active } = setup();
-  assert.deepEqual(active(), ["read"]);
-  for (const tool of tools.values()) {
+function setup(t: TestContext) {
+  return startSession(t, (cwd) => ({
+    settings: { defaultTools: ["read"] },
+    extension(pi) {
+      const env = process.env;
+      try {
+        process.env = { ...env, PI_BROWSER_PROFILE: join(cwd, "profile"), PI_BROWSER_HEADFUL: "" };
+        browserExtension(pi);
+      } finally {
+        process.env = env;
+      }
+    },
+  }));
+}
+
+async function browser(t: TestContext) {
+  const session = await setup(t);
+  const command = (action: "on" | "off") => session.prompt(`/browser ${action}`);
+  await command("on");
+  async function run<K extends keyof Inputs>(name: K, params: Inputs[K], signal?: AbortSignal) {
+    const result = await activeTool(session, name).execute("test", params, signal);
+    const block = result.content[0];
+    assert.equal(block.type, "text");
+    const details: unknown = result.details;
+    Value.Assert(Type.Record(Type.String(), Type.Unknown()), details);
+    assert.ok(Buffer.byteLength(block.text) <= MAX_BYTES);
+    assert.ok(Buffer.byteLength(JSON.stringify(details)) <= MAX_BYTES);
+    return { content: [block], details, isError: result.isError };
+  }
+  return { command, run };
+}
+
+async function listen(t: TestContext, server: Server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  return `http://127.0.0.1:${address.port}`;
+}
+
+test("Pi registrations use compact enums and validate both interaction forms", async (t) => {
+  const session = await setup(t);
+  assert.deepEqual(session.getActiveToolNames(), ["read"]);
+  for (const name of names) {
+    const tool = session.getToolDefinition(name);
+    assert.ok(tool, name);
     assert.equal(tool.defaultActive, false);
     assert.equal(tool.executionMode, "sequential");
     assert.ok(tool.promptSnippet);
     assert.doesNotMatch(JSON.stringify(tool.parameters), /"anyOf"/);
   }
-  const schema = tools.get("browser_interact").parameters;
+  const schema = session.getToolDefinition("browser_interact")?.parameters;
+  assert.ok(schema);
   const step = { action: "click", ref: "e5" };
   assert.ok(Value.Check(schema, step));
   assert.ok(Value.Check(schema, { actions: [step] }));
@@ -74,30 +107,33 @@ test("Pi registrations use compact enums and validate both interaction forms", (
   assert.ok(!Value.Check(schema, { actions: [{ selector: "button" }] }));
 });
 
-test("the six tools are opt-in and follow the active branch on reload and tree changes", async () => {
-  const entries = [];
-  const pi = setup(entries);
-  await pi.event("session_start");
-  assert.deepEqual(pi.active(), ["read"]);
-  await pi.command("on");
-  assert.deepEqual(pi.active(), ["read", "browser_navigate", "browser_interact", "browser_eval",
-    "browser_logs", "browser_snapshot", "browser_screenshot"]);
-  const reloaded = setup(entries);
-  await reloaded.event("session_start");
-  assert.deepEqual(reloaded.active(), pi.active());
-  await reloaded.command("off");
-  assert.deepEqual(reloaded.active(), ["read"]);
-  entries.pop(); // Navigate to the branch before /browser off.
-  await reloaded.event("session_tree");
-  assert.deepEqual(reloaded.active(), pi.active());
-  entries.length = 0;
-  await reloaded.event("session_tree");
-  assert.deepEqual(reloaded.active(), ["read"]);
+test("the six tools are opt-in and follow the active branch on reload and tree changes", async (t) => {
+  const session = await setup(t);
+  const tree = session.sessionManager;
+  const enabled = ["read", ...names];
+  assert.deepEqual(session.getActiveToolNames(), ["read"]);
+  await session.prompt("/browser on");
+  assert.deepEqual(session.getActiveToolNames(), enabled);
+  const on = tree.getLeafId();
+  assert.ok(on);
+  session.setActiveToolsByName(["read"]);
+  await session.reload();
+  assert.deepEqual(session.getActiveToolNames(), enabled);
+  await session.prompt("/browser off");
+  assert.deepEqual(session.getActiveToolNames(), ["read"]);
+  const off = tree.getLeafId();
+  tree.branch(on);
+  await session.extensionRunner.emit({ type: "session_tree", oldLeafId: off, newLeafId: on });
+  assert.deepEqual(session.getActiveToolNames(), enabled);
+  tree.resetLeaf();
+  await session.extensionRunner.emit({ type: "session_tree", oldLeafId: on, newLeafId: null });
+  assert.deepEqual(session.getActiveToolNames(), ["read"]);
 });
 
 test("navigation traverses document and same-page history, reloads, and reports history boundaries", async (t) => {
   const pi = await browser(t);
-  const navigate = (action, options) => pi.run("browser_navigate", { action, ...options });
+  const navigate = (action: NavigateParams["action"], options: Omit<NavigateParams, "action"> = {}) =>
+    pi.run("browser_navigate", { action, ...options });
   assert.equal((await navigate("goto")).isError, true);
   assert.equal((await navigate("reload", { url: "https://example.test" })).isError, true);
   assert.match((await navigate("back")).content[0].text, /no history entry/);
@@ -106,10 +142,7 @@ test("navigation traverses document and same-page history, reloads, and reports 
     res.writeHead(200, { "Content-Type": "text/html" });
     res.end(`<button>${req.url === "/first" ? "First" : "Second"}</button>`);
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  t.after(() => { server.close(); server.closeAllConnections(); });
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  const origin = await listen(t, server);
   const first = `${origin}/first`;
   const second = `${origin}/second`;
   await navigate("goto", { url: first });
@@ -119,7 +152,7 @@ test("navigation traverses document and same-page history, reloads, and reports 
   assert.match(back.content[0].text, /button "First" \[ref=/);
   const forward = await navigate("forward");
   assert.equal(forward.details.finalUrl, second);
-  assert.equal(forward.details.summary.failedRequests, 0);
+  assert.equal(summary(forward).failedRequests, 0);
   const boundary = await navigate("forward");
   assert.equal(boundary.isError, true);
   assert.equal(boundary.details.finalUrl, second);
@@ -148,7 +181,7 @@ test("single and batched interactions use refs and selectors in order", async (t
   const nav = await pi.run("browser_navigate", { action: "goto", url: `data:text/html,${encodeURIComponent(html)}`, includeRefs: true });
   const ref = nav.content[0].text.match(/textbox .*?\[ref=(\w+)\]/)?.[1];
   assert.ok(ref, nav.content[0].text);
-  const actions = [
+  const actions: Interaction["actions"] = [
     { action: "fill", ref, value: "hello" },
     { action: "press", ref, key: "End" },
     { action: "press", key: "!" },
@@ -160,7 +193,7 @@ test("single and batched interactions use refs and selectors in order", async (t
   const batch = await pi.run("browser_interact", { actions });
   assert.deepEqual(batch.details.completed, actions.map((step) => step.action), batch.content[0].text);
   const log = await pi.run("browser_logs", { source: "console" });
-  assert.equal(log.details.entries[0].text, "hello!");
+  assert.equal(entries(log)[0].text, "hello!");
   const result = await pi.run("browser_eval", {
     expression: `() => [document.querySelector('select').value, document.querySelector('button').dataset.hovered, document.querySelector('[type=checkbox]').checked]`,
   });
@@ -172,7 +205,8 @@ test("single and batched interactions use refs and selectors in order", async (t
   assert.equal(uncheck.isError, undefined);
   assert.equal(scroll.isError, undefined);
   assert.equal((await pi.run("browser_eval", { expression: "window.scrollY" })).details.result, 123);
-  const { details: { path } } = await pi.run("browser_screenshot");
+  const { details: { path } } = await pi.run("browser_screenshot", {});
+  assert.ok(typeof path === "string");
   t.after(() => rmSync(dirname(path), { recursive: true, force: true }));
   assert.equal(readFileSync(path).toString("ascii", 1, 4), "PNG");
   await pi.command("off");
@@ -180,7 +214,7 @@ test("single and batched interactions use refs and selectors in order", async (t
 
 test("snapshot scopes, filters and compares live accessibility trees with usable refs", async (t) => {
   const pi = await browser(t);
-  const snapshot = (params) => pi.run("browser_snapshot", params);
+  const snapshot = (params: Static<typeof snapshotSchema> = {}) => pi.run("browser_snapshot", params);
   const html = `<main><h1>Home</h1><div id="settings"><label>Name<input></label>
     <button onclick="this.textContent='Saved'">Save</button><p>Description</p></div></main>`;
   await pi.run("browser_navigate", { action: "goto", url: `data:text/html,${encodeURIComponent(html)}` });
@@ -232,7 +266,7 @@ test("a failing batch reports the first failed step and does not run later steps
   const value = await pi.run("browser_eval", { expression: "document.querySelector('input').value" });
   assert.equal(value.details.result, "first");
   for (const params of [{}, { actions: [] }, { action: "click", actions: [{ action: "scroll" }] },
-    { action: "press" }, { action: "click", ref: "e2", selector: "input" }]) {
+    { action: "press" }, { action: "click", ref: "e2", selector: "input" }] satisfies Interaction[]) {
     assert.equal((await pi.run("browser_interact", params)).isError, true);
   }
 });
@@ -266,58 +300,56 @@ test("diagnostics are scoped to actions; request IDs support non-destructive ins
       res.end(JSON.stringify({ error: "invalid", data: "a".repeat(9000) }));
     }
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  t.after(() => { server.close(); server.closeAllConnections(); });
+  const url = `${await listen(t, server)}/`;
   const pi = await browser(t);
-  const url = `http://127.0.0.1:${server.address().port}/`;
   const nav = await pi.run("browser_navigate", { action: "goto", url });
   assert.equal(nav.details.status, 200);
-  assert.equal(nav.details.summary.consoleErrors, 1);
-  assert.equal(nav.details.summary.failedRequests, 0);
+  assert.partialDeepStrictEqual(summary(nav), { consoleErrors: 1, failedRequests: 0 });
   const click = await pi.run("browser_interact", { action: "click", selector: "button" });
-  assert.equal(click.details.summary.failedRequests, 1, click.content[0].text);
-  const [requestId] = click.details.summary.failedIds;
+  const { failedRequests, failedIds: [requestId] } = summary(click);
+  assert.equal(failedRequests, 1, click.content[0].text);
   assert.match(click.content[0].text, new RegExp(`#${requestId} 401 GET`));
   assert.doesNotMatch(click.content[0].text, /private-value|invalid/);
   const next = await pi.run("browser_interact", { action: "scroll" });
-  assert.equal(next.details.summary.failedRequests, 0);
-  assert.equal(next.details.summary.consoleErrors, 0);
+  assert.partialDeepStrictEqual(summary(next), { failedRequests: 0, consoleErrors: 0 });
 
-  const logs = (params) => pi.run("browser_logs", params);
-  const network = (params) => logs({ source: "network", ...params });
+  const logs = (params: LogParams = {}) => pi.run("browser_logs", params);
+  const network = (params: LogParams = {}) => logs({ source: "network", ...params });
   const timeline = await logs();
-  const rows = timeline.details.entries;
+  const rows = entries(timeline);
   assert.ok(rows.some((e) => e.source === "network" && e.id === requestId));
   assert.ok(rows.some((e) => e.source === "console" && e.text === "initial"));
   assert.ok(rows.every((e, i) => !i || e.id > rows[i - 1].id));
   assert.match(timeline.content[0].text, /NETWORK #\d+ 401 GET/);
   assert.match(timeline.content[0].text, /CONSOLE #\d+ error: initial/);
-  const errors = await logs({ source: "all", errorsOnly: true });
-  assert.ok(errors.details.entries.some((e) => e.text === "initial"));
-  assert.ok(errors.details.entries.some((e) => e.id === requestId));
-  assert.ok(!errors.details.entries.some((e) => e.status === 200));
+  const errors = entries(await logs({ source: "all", errorsOnly: true }));
+  assert.ok(errors.some((e) => e.text === "initial"));
+  assert.ok(errors.some((e) => e.id === requestId));
+  assert.ok(!errors.some((e) => e.status === 200));
   assert.deepEqual((await logs({ sinceId: rows[0].id })).details.entries, rows.slice(1));
   assert.equal((await logs({ source: "console", requestId })).isError, true);
   assert.equal((await logs({ requestId, clear: true })).isError, true);
   const filtered = await network({ failedOnly: true, status: 401, urlFilter: "/api", resourceType: "fetch" });
-  assert.equal(filtered.details.entries.length, 1);
-  assert.equal(filtered.details.entries[0].id, requestId);
-  assert.ok(filtered.details.entries[0].durationMs >= 0);
+  const matches = entries(filtered);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].id, requestId);
+  assert.ok(matches[0].durationMs !== undefined && matches[0].durationMs >= 0);
   assert.doesNotMatch(JSON.stringify(filtered), /private-value|invalid/);
   const detail = await network({ requestId, includeHeaders: ["X-Test"] });
-  assert.equal(detail.details.responseHeaders["x-test"], "private-value");
-  assert.match(detail.details.body, /invalid/);
-  assert.match(detail.details.body, /truncated/);
-  assert.ok(Buffer.byteLength(detail.details.body) <= 8192);
+  const { responseHeaders, body } = detail.details;
+  assert.partialDeepStrictEqual(responseHeaders, { "x-test": "private-value" });
+  assert.ok(typeof body === "string");
+  assert.match(body, /invalid/);
+  assert.match(body, /truncated/);
+  assert.ok(Buffer.byteLength(body) <= 8192);
   assert.doesNotMatch(JSON.stringify(await network({ requestId, includeBody: false })), /invalid|private-value/);
   const first = await network({ limit: 1 });
   assert.equal(first.details.nextOffset, 1);
-  assert.equal((await network({ offset: 1 })).details.entries[0].id, requestId);
+  assert.equal(entries(await network({ offset: 1 }))[0].id, requestId);
   assert.equal((await network({ sinceId: requestId })).details.total, 0);
   await pi.run("browser_eval", { expression: "fetch('/abort').catch(() => null)" });
   const transport = await network({ failedOnly: true, sinceId: requestId });
-  assert.ok(transport.details.entries[0].failure);
+  assert.ok(entries(transport)[0].failure);
   await network({ clear: true });
   assert.equal((await network()).details.total, 0);
   assert.equal((await network({ requestId })).isError, true);
@@ -325,15 +357,21 @@ test("diagnostics are scoped to actions; request IDs support non-destructive ins
   await logs({ source: "all", clear: true });
   assert.equal((await logs()).details.total, 0);
   const more = await pi.run("browser_interact", { action: "click", selector: "button" });
-  assert.ok(more.details.summary.failedIds[0] > requestId);
+  assert.ok(summary(more).failedIds[0] > requestId);
 });
 
-test("binary and large response bodies are never read, even on lookup", async () => {
+function diagnosticEvents() {
   const d = new Diagnostics();
   const page = new EventEmitter();
-  d.attach(page);
+  // Only Playwright's event subscription API is used in these two unit tests.
+  d.attach(page as EventEmitter & Page);
+  return { d, page };
+}
+
+test("binary and large response bodies are never read, even on lookup", async () => {
+  const { d, page } = diagnosticEvents();
   let reads = 0;
-  for (const [mime, size] of [["image/png", 100], ["text/plain", 2_000_000]]) {
+  for (const [mime, size] of [["image/png", 100], ["text/plain", 2_000_000]] as const) {
     const request = {
       timing: () => ({ responseEnd: 10 }), failure: () => null,
       method: () => "GET", url: () => "https://example.test/", resourceType: () => "fetch",
@@ -349,17 +387,16 @@ test("binary and large response bodies are never read, even on lookup", async ()
   }
   const list = await d.read({ source: "network" });
   assert.equal(list.details.total, 2);
-  for (const { id } of list.details.entries) {
-    const detail = await d.read({ requestId: id });
-    assert.match(detail.details.body, /omitted/);
+  for (const { id } of entries(list)) {
+    const { details } = await d.read({ requestId: id });
+    assert.ok(typeof details.body === "string");
+    assert.match(details.body, /omitted/);
   }
   assert.equal(reads, 0);
 });
 
 test("late request completion remains inspectable without polluting the next summary", async () => {
-  const d = new Diagnostics();
-  const page = new EventEmitter();
-  d.attach(page);
+  const { d, page } = diagnosticEvents();
   const request = {
     timing: () => ({ responseEnd: 500 }), failure: () => ({ errorText: "aborted" }), existingResponse: () => null,
     method: () => "GET", url: () => "https://example.test/", resourceType: () => "fetch",
@@ -375,15 +412,16 @@ test("late request completion remains inspectable without polluting the next sum
 
 test("console pagination, retention and byte budgets also apply to stored details and errors", async (t) => {
   const pi = await browser(t);
-  const evaluate = (expression) => pi.run("browser_eval", { expression });
+  const evaluate = (expression: string) => pi.run("browser_eval", { expression });
   await evaluate("() => { for (let i=0; i<1003; i++) console.log('event-' + i) }");
-  const logs = (params) => pi.run("browser_logs", { source: "console", ...params });
+  const logs = (params: LogParams = {}) => pi.run("browser_logs", { source: "console", ...params });
   const first = await logs();
   assert.equal(first.details.total, 1000);
-  assert.equal(first.details.entries.length, 50);
-  assert.equal(first.details.entries[0].id, 4);
+  const rows = entries(first);
+  assert.equal(rows.length, 50);
+  assert.equal(rows[0].id, 4);
   assert.match(first.content[0].text, /offset=50/);
-  assert.equal((await logs({ offset: 50 })).details.entries[0].id, 54);
+  assert.equal(entries(await logs({ offset: 50 }))[0].id, 54);
   assert.equal((await logs({ sinceId: 1001 })).details.total, 2);
   assert.equal((await logs({ filter: "event-1002" })).details.total, 1);
   await logs({ clear: true });
@@ -392,7 +430,7 @@ test("console pagination, retention and byte budgets also apply to stored detail
   const huge = await logs();
   assert.equal(huge.details.nextOffset, 1);
   assert.match(huge.content[0].text, /truncated/);
-  assert.equal((await logs({ offset: 1 })).details.entries[0].text, "second");
+  assert.equal(entries(await logs({ offset: 1 }))[0].text, "second");
   const manyLines = await evaluate("'a\\n'.repeat(4000)");
   assert.ok(manyLines.content[0].text.split("\n").length <= 2000);
   assert.equal(manyLines.details.truncated, true);
