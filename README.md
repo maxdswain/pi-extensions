@@ -3,6 +3,7 @@
 | Package | Description |
 | --- | --- |
 | [@maxdswain/pi-browser](./packages/pi-browser/) | Drive Chromium from Pi, inspect console and network activity, and take screenshots. |
+| [@maxdswain/pi-model-discovery](./packages/pi-model-discovery/) | Discover self-hosted model capabilities and optionally sync provider catalogs to `models.json`. |
 | [@maxdswain/pi-shell](./packages/pi-shell/) | Identify Bash, Zsh, Windows PowerShell 5.1, or PowerShell 7 and fall back to PowerShell on Windows when Bash is missing. |
 
 ## Install
@@ -11,7 +12,7 @@
 pi install git:github.com/maxdswain/pi-extensions
 ```
 
-Pi's default npm installer installs Playwright and downloads its matching Chromium build. Restart Pi or run `/reload`. Shell detection runs automatically. Use `/browser on` to enable the browser tools. If you already load the browser extension from `pi-config`, disable that copy first to avoid duplicate tools.
+Pi's default npm installer installs Playwright and downloads its matching Chromium build. Restart Pi or run `/reload`. Shell detection runs automatically. Model detection runs in the background on startup and `/reload`. Set `"syncModels": true` on a custom OpenAI-compatible provider in `models.json` to [sync its model list](./packages/pi-model-discovery/), including removing stale entries without a backup. Use `/browser on` to enable the browser tools. If you already load the browser extension from `pi-config`, disable that copy first to avoid duplicate tools.
 
 ## Development
 
@@ -23,6 +24,7 @@ npm run hooks:install
 npm run check
 npm test
 pi -e ./packages/pi-browser
+pi -e ./packages/pi-model-discovery
 pi -e ./packages/pi-shell
 ```
 
