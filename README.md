@@ -18,9 +18,12 @@ Use Node.js 22.19 or newer and npm. From the repository root:
 
 ```sh
 npm ci
+npm run hooks:install
 npm run check
 npm test
 pi -e ./packages/pi-browser
 ```
+
+Run `npm run hooks:install` once per clone to install [prek](https://prek.j178.dev/)'s `commit-msg` hook. It checks [Conventional Commits](https://www.conventionalcommits.org/) before Git creates the commit, for example `fix(browser): handle stale element refs`. See `committed.toml` for allowed types.
 
 Pi loads local paths in place without installing dependencies, so run `npm ci` before using a local checkout. Each workspace declares its own Pi entry point and runtime dependencies. The root manifest lists the entry points loaded by a Git install.

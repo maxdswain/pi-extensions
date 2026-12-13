@@ -1,0 +1,8 @@
+#:schema https://www.schemastore.org/prek.json
+
+default_install_hook_types = ["commit-msg"]
+
+[[repos]]
+repo = "https://github.com/crate-ci/committed"
+rev = "v1.1.12"
+hooks = [{ id = "committed", stages = ["commit-msg"] }]

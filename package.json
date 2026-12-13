@@ -11,9 +11,11 @@
   },
   "scripts": {
     "check": "npm run check --workspaces",
+    "hooks:install": "prek install",
     "test": "npm test --workspaces"
   },
   "devDependencies": {
+    "@j178/prek": "0.6.1",
     "@types/node": "^22.19.0",
     "typescript": "^6.0.2"
   }
