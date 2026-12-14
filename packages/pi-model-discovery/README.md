@@ -4,6 +4,12 @@ Detects context and output limits, image input, and reasoning support for self-h
 
 By default, Pi checks only the active model and leaves `models.json` unchanged.
 
+## Install
+
+```sh
+pi install npm:@maxdswain/pi-model-discovery
+```
+
 ## Sync all models from a provider
 
 Add `"syncModels": true` in `~/.pi/agent/models.json`:

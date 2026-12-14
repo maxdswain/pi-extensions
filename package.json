@@ -4,13 +4,6 @@
   "license": "MIT",
   "type": "module",
   "workspaces": ["packages/*"],
-  "pi": {
-    "extensions": [
-      "./packages/pi-browser/src/index.ts",
-      "./packages/pi-model-discovery/src/index.ts",
-      "./packages/pi-shell/src/index.ts"
-    ]
-  },
   "allowScripts": {
     "playwright-chromium@1.66.0": true
   },

@@ -1,6 +1,7 @@
 {
   "name": "@maxdswain/pi-shell",
   "version": "0.1.0",
+  "publishConfig": { "access": "public" },
   "license": "MIT",
   "description": "Tell Pi's model which shell runs commands in each built-in shell tool.",
   "keywords": ["pi-package", "pi-extension", "shell", "powershell"],
@@ -11,7 +12,7 @@
   },
   "type": "module",
   "engines": { "node": ">=22.19.0" },
-  "files": ["src", "README.md"],
+  "files": ["src", "README.md", "CHANGELOG.md"],
   "pi": {
     "extensions": ["./src/index.ts"]
   },

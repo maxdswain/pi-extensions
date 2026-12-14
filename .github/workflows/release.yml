@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # Recovery: dispatch at the existing package release tag.
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    if: github.event_name == 'push' || github.ref_type == 'tag'
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    concurrency: release-please-${{ github.ref }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write # release-please labels
+    outputs:
+      tags: ${{ steps.select.outputs.tags }}
+    steps:
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        if: github.event_name == 'push'
+        id: rp
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select package releases
+        id: select
+        env:
+          RELEASE_OUTPUTS: ${{ toJSON(steps.rp.outputs) }}
+        run: |
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            tags=$(jq -cn --arg tag "$GITHUB_REF_NAME" '[$tag]')
+          else
+            # On a full rerun release-please no longer reports already-created releases.
+            tags=$({ if (( GITHUB_RUN_ATTEMPT > 1 )); then git tag --points-at HEAD --list 'pi-*-v*'; fi;
+                     jq -r 'to_entries[] | select(.key | endswith("--tag_name")) | .value' <<< "$RELEASE_OUTPUTS";
+                   } | jq -Rsc 'split("\n") | map(select(length > 0)) | unique')
+          fi
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: release
+    if: needs.release.outputs.tags != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.release.outputs.tags) }}
+    concurrency: publish-${{ matrix.tag }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # attach the npm tarball to the GitHub Release
+      id-token: write # npm trusted publishing
+    env:
+      TAG: ${{ matrix.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ matrix.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Pack the tagged workspace and attach the tarball
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ $(git rev-parse HEAD) != "$GITHUB_SHA" ]]; then
+            echo "Release is not at the tested SHA. Dispatch release.yml at tag $TAG." >&2
+            exit 1
+          fi
+          component=${TAG%-v*}
+          path="packages/$component"
+          jq -e --arg p "$path" --arg c "$component" '.packages[$p].component == $c' release-please-config.json > /dev/null
+          name="@maxdswain/$component"
+          version=$(jq -er --arg name "$name" 'select(.name == $name) | .version' "$path/package.json")
+          [[ $TAG == "$component-v$version" ]]
+          pack=$(npm pack --workspace "$path" --pack-destination "$RUNNER_TEMP" --ignore-scripts --json)
+          # npm 11 returns an array; npm 12 keys workspace results by package name.
+          file=$(jq -er 'select(length == 1) | .[].filename' <<< "$pack")
+          asset="$RUNNER_TEMP/$file"
+          release=$(gh release view "$TAG" --json isDraft,assets)
+          jq -e '.isDraft == false' <<< "$release" > /dev/null
+          if jq -e --arg file "$file" '.assets | any(.name == $file)' <<< "$release" > /dev/null; then
+            digest="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+            jq -e --arg file "$file" --arg d "$digest" '.assets | any(.name == $file and .digest == $d)' <<< "$release"
+          else
+            gh release upload "$TAG" "$asset"
+          fi
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+          echo "PACKAGE=$name" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          integrity=$(jq -er '.[].integrity' <<< "$pack")
+          echo "INTEGRITY=$integrity" >> "$GITHUB_ENV"
+      - name: Publish the same tarball to public npm if absent
+        run: |
+          registry=https://registry.npmjs.org
+          status=$(curl -sS -o "$RUNNER_TEMP/metadata.json" -w '%{http_code}' "$registry/${PACKAGE/\//%2f}/$VERSION")
+          case $status in
+            404) npm publish "$ASSET" --registry "$registry" --access public --ignore-scripts ;;
+            200) jq -e --arg sri "$INTEGRITY" '.dist.integrity == $sri' "$RUNNER_TEMP/metadata.json"
+                 echo "Already published: $PACKAGE@$VERSION" ;;
+            *) echo "npm registry returned HTTP $status; not publishing." >&2; exit 1 ;;
+          esac

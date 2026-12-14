@@ -8,11 +8,26 @@
 
 ## Install
 
+Each extension is a separate package. Run only the commands for the packages you want:
+
 ```sh
-pi install git:github.com/maxdswain/pi-extensions
+pi install npm:@maxdswain/pi-browser
+pi install npm:@maxdswain/pi-model-discovery
+pi install npm:@maxdswain/pi-shell
 ```
 
-Pi's default npm installer installs Playwright and downloads its matching Chromium build. Restart Pi or run `/reload`. Shell detection runs automatically. Model detection runs in the background on startup and `/reload`. Set `"syncModels": true` on a custom OpenAI-compatible provider in `models.json` to [sync its model list](./packages/pi-model-discovery/), including removing stale entries without a backup. Use `/browser on` to enable the browser tools. If you already load the browser extension from `pi-config`, disable that copy first to avoid duplicate tools.
+Restart Pi or run `/reload`. If you previously installed the bundle, remove it with `pi remove git:github.com/maxdswain/pi-extensions` first. The root no longer exposes any extensions.
+
+### From Git (including unreleased packages)
+
+```sh
+git clone https://github.com/maxdswain/pi-extensions.git
+cd pi-extensions
+npm install --workspace packages/pi-shell
+pi install ./packages/pi-shell
+```
+
+Replace `pi-shell` with the desired package. Keep the checkout: Pi loads local paths in place.
 
 ## Development
 
@@ -30,4 +45,8 @@ pi -e ./packages/pi-shell
 
 Run `npm run hooks:install` once per clone to install [prek](https://prek.j178.dev/)'s `commit-msg` hook. It checks [Conventional Commits](https://www.conventionalcommits.org/) before Git creates the commit, for example `fix(browser): handle stale element refs`. See `committed.toml` for allowed types.
 
-Pi loads local paths in place without installing dependencies, so run `npm ci` before using a local checkout. Each workspace declares its own Pi entry point and runtime dependencies. The root manifest lists the entry points loaded by a Git install.
+Each workspace declares its own Pi entry point and runtime dependencies. Running `npm ci` without a workspace filter installs dependencies for every package, including Chromium.
+
+## Releases
+
+[Release setup and recovery](./RELEASING.md) covers npm account setup and trusted publishing. GitHub Actions uses Conventional Commits to prepare per-package changelogs and versions. Merging the release PR triggers GitHub Releases and public npm publishing.

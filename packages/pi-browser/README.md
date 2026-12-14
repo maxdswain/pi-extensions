@@ -5,12 +5,12 @@ Use Playwright to drive a persistent Chromium page from Pi, inspect JavaScript a
 ## Install
 
 ```sh
-pi install git:github.com/maxdswain/pi-extensions
+pi install npm:@maxdswain/pi-browser
 ```
 
-Pi's default npm installer installs `playwright-chromium`, which downloads matching Chromium and headless binaries into Playwright's cache (about 340 MiB on Linux). Restart Pi or run `/reload`.
+Pi’s default npm installer installs `playwright-chromium`, which downloads matching Chromium and headless binaries into Playwright's cache (about 340 MiB on Linux). Restart Pi or run `/reload`.
 
-If install scripts were disabled or `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` was set, run `npm exec -- playwright install chromium` from the installed repository root. Minimal Linux systems may also need [system libraries](https://playwright.dev/docs/browsers#install-system-dependencies).
+If install scripts were disabled or `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` was set, run `npm exec -- playwright install chromium` from the installed package directory. Minimal Linux systems may also need [system libraries](https://playwright.dev/docs/browsers#install-system-dependencies).
 
 ## Enable for a session
 

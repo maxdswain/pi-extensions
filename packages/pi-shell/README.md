@@ -12,6 +12,12 @@ The fallback respects `shellPath`, `shellCommandPrefix`, explicit shell choices 
 
 To prefer PowerShell even when Bash is installed, add `"defaultTools": ["-bash", "+powershell"]` to `settings.json`.
 
+## Install
+
+```sh
+pi install npm:@maxdswain/pi-shell
+```
+
 ## Try from a checkout
 
 ```sh

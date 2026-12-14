@@ -1,6 +1,7 @@
 {
   "name": "@maxdswain/pi-model-discovery",
   "version": "0.1.0",
+  "publishConfig": { "access": "public" },
   "license": "MIT",
   "description": "Discover self-hosted models and sync their capabilities with Pi's models.json.",
   "keywords": ["pi-package", "pi-extension", "vllm", "sglang", "tokenspeed"],
@@ -11,7 +12,7 @@
   },
   "type": "module",
   "engines": { "node": ">=22.19.0" },
-  "files": ["src", "README.md"],
+  "files": ["src", "README.md", "CHANGELOG.md"],
   "pi": {
     "extensions": ["./src/index.ts"]
   },
