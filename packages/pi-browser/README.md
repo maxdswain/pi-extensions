@@ -1,6 +1,8 @@
-# @maxdswain/pi-browser
+# ![pi-browser — Chromium tools for Pi](https://raw.githubusercontent.com/maxdswain/pi-extensions/main/packages/pi-browser/preview.png)
 
-Use Playwright to drive a persistent Chromium page from Pi, inspect JavaScript and network failures, and capture screenshots.
+[![npm version](https://img.shields.io/npm/v/@maxdswain/pi-browser?color=61dbb5&label=npm)](https://www.npmjs.com/package/@maxdswain/pi-browser) [![Node.js](https://img.shields.io/node/v/@maxdswain/pi-browser)](https://nodejs.org/) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/maxdswain/pi-extensions/blob/main/LICENSE)
+
+Give [Pi](https://pi.dev/) a local Chromium page it can drive with [Playwright](https://playwright.dev/). Reproduce a bug, see which request failed after a click, and capture the result without switching between the terminal and DevTools.
 
 ## Install
 
@@ -8,11 +10,36 @@ Use Playwright to drive a persistent Chromium page from Pi, inspect JavaScript a
 pi install npm:@maxdswain/pi-browser
 ```
 
-Pi’s default npm installer installs `playwright-chromium`, which downloads matching Chromium and headless binaries into Playwright's cache (about 340 MiB on Linux). Restart Pi or run `/reload`.
+Restart Pi or run `/reload`. If npm reports a blocked `playwright-chromium` install script, install the matching browser with this command for Pi’s default npm directory:
 
-If install scripts were disabled or `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` was set, run `npm exec -- playwright install chromium` from the installed package directory. Minimal Linux systems may also need [system libraries](https://playwright.dev/docs/browsers#install-system-dependencies).
+```sh
+node ~/.pi/agent/npm/node_modules/playwright-chromium/cli.js install chromium
+```
 
-## Enable for a session
+The download includes Chromium and its headless shell (about 340 MiB on Linux). If you use a custom agent directory, check `pi list` for the install path. Minimal Linux systems may also need [system libraries](https://playwright.dev/docs/browsers#install-system-dependencies).
+
+## Try it first
+
+In Pi, run `/browser on`, then ask:
+
+```text
+Open https://example.com, tell me the page heading and where the
+link points, and take a screenshot. Don't follow the link.
+```
+
+You should see the heading **Example Domain**. Ask Pi to read the saved PNG to inspect the layout. The page stays open for follow-up questions.
+
+For a local app, try this against your own test account:
+
+```text
+Open http://localhost:3000/settings. Take a snapshot, change the display
+name to Max and click Save once. Compare the page before and after.
+If it fails, report the HTTP status and console error. Don't retry.
+```
+
+**Use a test profile.** The browser remembers cookies between sessions. Form submissions have real effects, and tool results can enter Pi’s session history.
+
+## Session controls
 
 ```text
 /browser on        enable browser tools
@@ -33,7 +60,7 @@ The six tools are inactive by default. Pi restores the choice for the current br
 
 ## Navigation
 
-Pass one action to `browser_navigate` per call. Only `goto` takes a `url`.
+The examples below are **tool arguments** for Pi, not slash commands. Pass one action to `browser_navigate` per call. Only `goto` takes a `url`.
 
 | Action | Example |
 | --- | --- |
@@ -69,7 +96,7 @@ For example, take `{ "selector": "#settings", "interactive": true }`, interact, 
 
 ## Interactions
 
-`browser_interact` replaces the separate click and fill tools. Pass a single action:
+Pass `browser_interact` a single action:
 
 ```json
 { "action": "click", "selector": "text=Save" }
@@ -96,6 +123,16 @@ Or send an `actions` array of up to 20 steps. Calls run in order on one shared p
 | `scroll` | `deltaX` and/or `deltaY` in pixels. Without deltas, bring the target into view or scroll the page down 600 px. |
 
 Use a CSS or Playwright `selector`, or a `ref`, not both. Set `includeRefs: true` on `browser_navigate` or `browser_interact` to append a depth-8 accessibility tree. For `button "Save" [ref=e5]`, use `{ "action": "click", "ref": "e5" }`. Request fresh refs after navigation or UI changes. Refs are not permanent selectors.
+
+## Inspect page data and layout
+
+Use `browser_eval` for values the accessibility tree doesn’t show. For example, find links and their resolved destinations without clicking them:
+
+```json
+{ "expression": "Array.from(document.links, a => ({ text: a.innerText, url: a.href }))" }
+```
+
+Use `browser_screenshot` with `{}` for the 1280 × 800 viewport or `{ "fullPage": true }` for the whole page. The result is a local PNG path, not the image itself. Ask Pi to `read` the path with an image-capable model.
 
 ## Diagnostics
 
@@ -157,4 +194,23 @@ Text results and stored details each have a 16,000-byte limit (roughly 4,000 tok
 
 Chromium launches headless on first use. Set `PI_BROWSER_HEADFUL=1` for a visible window. The persistent profile lives at `extensions/browser/.profile` under Pi's agent directory (normally `~/.pi/agent`). It follows `--agent-dir` and `PI_CODING_AGENT_DIR`. Set `PI_BROWSER_PROFILE` to use a different directory or keep using an existing profile. Cookies and local storage survive `/browser off` and Pi restarts. Use separate directories for concurrent sessions.
 
-Use a dedicated test profile. URLs, form inputs, logs, headers, response bodies and page data may contain secrets and be recorded in Pi session history. Clearing a log does not erase earlier tool results.
+For a visible browser with a separate profile on macOS or Linux:
+
+```sh
+PI_BROWSER_HEADFUL=1 PI_BROWSER_PROFILE="$HOME/.pi/browser-test" pi
+```
+
+URLs, form inputs, logs, headers, response bodies and page data may contain secrets and be recorded in Pi session history. Clearing a log does not erase earlier tool results.
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| Pi can’t see the tools | Run `/browser` to check status, then `/browser on`. |
+| Playwright can’t find Chromium | Run the browser install command above, including if you set `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` during installation. |
+| The profile is locked | Close the other session with `/browser off` or use a separate `PI_BROWSER_PROFILE`. |
+| A click no longer finds its target | Ask for a fresh snapshot and use a current ref. Check for a completed action before retrying. |
+
+To remove the extension, run `/browser off` in Pi, then `pi remove npm:@maxdswain/pi-browser` in your terminal. The profile and saved screenshots are separate from the package.
+
+[Source](https://github.com/maxdswain/pi-extensions/tree/main/packages/pi-browser) · [Changelog](https://github.com/maxdswain/pi-extensions/blob/main/packages/pi-browser/CHANGELOG.md) · [Report an issue](https://github.com/maxdswain/pi-extensions/issues/new) · [Other Pi extensions](https://github.com/maxdswain/pi-extensions#readme)

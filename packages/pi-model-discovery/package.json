@@ -4,7 +4,9 @@
   "publishConfig": { "access": "public" },
   "license": "MIT",
   "description": "Discover self-hosted models and sync their capabilities with Pi's models.json.",
-  "keywords": ["pi-package", "pi-extension", "vllm", "sglang", "tokenspeed"],
+  "keywords": ["pi-package", "pi-extension", "vllm", "sglang", "tokenspeed", "llama.cpp", "openai-compatible", "model-discovery"],
+  "homepage": "https://github.com/maxdswain/pi-extensions/tree/main/packages/pi-model-discovery#readme",
+  "bugs": { "url": "https://github.com/maxdswain/pi-extensions/issues" },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/maxdswain/pi-extensions.git",
@@ -14,6 +16,7 @@
   "engines": { "node": ">=22.19.0" },
   "files": ["src", "README.md", "CHANGELOG.md"],
   "pi": {
+    "image": "https://raw.githubusercontent.com/maxdswain/pi-extensions/main/packages/pi-model-discovery/preview.png",
     "extensions": ["./src/index.ts"]
   },
   "scripts": {

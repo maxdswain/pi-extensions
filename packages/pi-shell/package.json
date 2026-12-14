@@ -4,7 +4,9 @@
   "publishConfig": { "access": "public" },
   "license": "MIT",
   "description": "Tell Pi's model which shell runs commands in each built-in shell tool.",
-  "keywords": ["pi-package", "pi-extension", "shell", "powershell"],
+  "keywords": ["pi-package", "pi-extension", "shell", "powershell", "bash", "zsh", "windows"],
+  "homepage": "https://github.com/maxdswain/pi-extensions/tree/main/packages/pi-shell#readme",
+  "bugs": { "url": "https://github.com/maxdswain/pi-extensions/issues" },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/maxdswain/pi-extensions.git",
@@ -14,6 +16,7 @@
   "engines": { "node": ">=22.19.0" },
   "files": ["src", "README.md", "CHANGELOG.md"],
   "pi": {
+    "image": "https://raw.githubusercontent.com/maxdswain/pi-extensions/main/packages/pi-shell/preview.png",
     "extensions": ["./src/index.ts"]
   },
   "scripts": {
