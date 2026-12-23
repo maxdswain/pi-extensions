@@ -1,21 +1,43 @@
 {
   "name": "@maxdswain/pi-permissions",
-  "version": "0.1.0",
-  "publishConfig": { "access": "public" },
+  "version": "0.2.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "description": "Gate Pi tool calls with portable rules, policy judges and one-shot human or agent approvals.",
-  "keywords": ["pi-package", "pi-extension", "permissions", "guardrails", "tool-approval", "acp", "a2a"],
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "permissions",
+    "guardrails",
+    "tool-approval",
+    "acp",
+    "a2a"
+  ],
   "homepage": "https://github.com/maxdswain/pi-extensions/tree/main/packages/pi-permissions#readme",
-  "bugs": { "url": "https://github.com/maxdswain/pi-extensions/issues" },
+  "bugs": {
+    "url": "https://github.com/maxdswain/pi-extensions/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/maxdswain/pi-extensions.git",
     "directory": "packages/pi-permissions"
   },
   "type": "module",
-  "engines": { "node": ">=22.19.0" },
-  "files": ["src", "README.md", "CHANGELOG.md"],
-  "pi": { "extensions": ["./src/index.ts"] },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts"

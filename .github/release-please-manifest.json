@@ -1,6 +1,6 @@
 {
   "packages/pi-shell": "0.1.1",
   "packages/pi-browser": "0.1.1",
-  "packages/pi-permissions": "0.1.0",
+  "packages/pi-permissions": "0.2.0",
   "packages/pi-model-discovery": "0.1.1"
 }
