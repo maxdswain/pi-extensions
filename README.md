@@ -4,6 +4,7 @@
 | --- | --- |
 | [@maxdswain/pi-browser](./packages/pi-browser/) | Drive Chromium from Pi, inspect console and network activity, and take screenshots. |
 | [@maxdswain/pi-model-discovery](./packages/pi-model-discovery/) | Discover self-hosted model capabilities and optionally sync provider catalogs to `models.json`. |
+| [@maxdswain/pi-permissions](./packages/pi-permissions/) | Check tool calls against local rules, with optional model review and one-time human, ACP or A2A approval. |
 | [@maxdswain/pi-shell](./packages/pi-shell/) | Identify Bash, Zsh, Windows PowerShell 5.1, or PowerShell 7 and fall back to PowerShell on Windows when Bash is missing. |
 
 ## Install
@@ -13,6 +14,7 @@ Each extension is a separate package. Run only the commands for the packages you
 ```sh
 pi install npm:@maxdswain/pi-browser
 pi install npm:@maxdswain/pi-model-discovery
+pi install npm:@maxdswain/pi-permissions
 pi install npm:@maxdswain/pi-shell
 ```
 
@@ -40,6 +42,7 @@ npm run check
 npm test
 pi -e ./packages/pi-browser
 pi -e ./packages/pi-model-discovery
+pi -e ./packages/pi-permissions
 pi -e ./packages/pi-shell
 ```
 

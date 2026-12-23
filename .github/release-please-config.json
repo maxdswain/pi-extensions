@@ -17,6 +17,12 @@
         { "type": "json", "path": "/package-lock.json", "jsonpath": "$.packages['packages/pi-browser'].version" }
       ]
     },
+    "packages/pi-permissions": {
+      "component": "pi-permissions",
+      "extra-files": [
+        { "type": "json", "path": "/package-lock.json", "jsonpath": "$.packages['packages/pi-permissions'].version" }
+      ]
+    },
     "packages/pi-model-discovery": {
       "component": "pi-model-discovery",
       "extra-files": [
