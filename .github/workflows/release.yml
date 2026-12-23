@@ -31,6 +31,9 @@ jobs:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         if: github.event_name == 'push'
         id: rp
+        with:
+          config-file: .github/release-please-config.json
+          manifest-file: .github/release-please-manifest.json
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -83,7 +86,7 @@ jobs:
           fi
           component=${TAG%-v*}
           path="packages/$component"
-          jq -e --arg p "$path" --arg c "$component" '.packages[$p].component == $c' release-please-config.json > /dev/null
+          jq -e --arg p "$path" --arg c "$component" '.packages[$p].component == $c' .github/release-please-config.json > /dev/null
           name="@maxdswain/$component"
           version=$(jq -er --arg name "$name" 'select(.name == $name) | .version' "$path/package.json")
           [[ $TAG == "$component-v$version" ]]

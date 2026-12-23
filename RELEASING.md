@@ -5,7 +5,7 @@
 ## Normal releases
 
 1. Merge Conventional Commits into `main`. For example, a `fix(shell): …` change under `packages/pi-shell/` earns a patch, a `feat:` earns a minor, and a `BREAKING CHANGE:` footer earns a major. **Changed paths**, not the commit scope, determine which packages are affected. Use a conventional PR title if squash-merging.
-2. After the Linux workspace checks/tests and Windows shell tests pass, release-please opens or updates a separate PR for each affected package. Review its `CHANGELOG.md`, `package.json`, workspace entry in the root lockfile, and `.release-please-manifest.json`. Merge only the PRs you want to release. No hand-edited version bump or tag is needed.
+2. After the Linux workspace checks/tests and Windows shell tests pass, release-please opens or updates a separate PR for each affected package listed in [the release config](.github/release-please-config.json). Review its `CHANGELOG.md`, `package.json`, workspace entry in the root lockfile, and [version manifest](.github/release-please-manifest.json). Merge only the PRs you want to release. No hand-edited version bump or tag is needed.
 3. After tests pass on the merge, the Release workflow creates a component tag (e.g. `pi-shell-v0.2.0`) and GitHub Release. It runs `npm pack` for that workspace at the tag, attaches the `.tgz` to the release, and publishes **that same file** publicly via npm OIDC. No build: Pi loads `src/*.ts`. Ordinary pushes and unmerged release PRs do not publish new versions.
 
 From npm, use `pi install npm:@maxdswain/pi-shell` (substitute the package you want). To use a GitHub Release instead, download the **attached `.tgz`**, not GitHub’s monorepo source archive. For example, in a new permanent directory:

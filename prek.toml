@@ -1,6 +1,16 @@
 #:schema https://www.schemastore.org/prek.json
 
-default_install_hook_types = ["commit-msg"]
+default_install_hook_types = ["pre-commit", "commit-msg"]
+
+[[repos]]
+repo = "https://github.com/DavidAnson/markdownlint-cli2"
+rev = "v0.25.0"
+
+[[repos.hooks]]
+id = "markdownlint-cli2"
+files = '(^|/)README\.md$'
+stages = ["pre-commit"]
+args = ["--config", "package.json", "--configPointer", "/markdownlint-cli2"]
 
 [[repos]]
 repo = "https://github.com/crate-ci/committed"

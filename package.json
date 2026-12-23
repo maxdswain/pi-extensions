@@ -7,6 +7,11 @@
   "allowScripts": {
     "playwright-chromium@1.66.0": true
   },
+  "markdownlint-cli2": {
+    "config": {
+      "MD013": false
+    }
+  },
   "scripts": {
     "check": "npm run check --workspaces",
     "hooks:install": "prek install",

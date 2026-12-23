@@ -43,7 +43,10 @@ pi -e ./packages/pi-model-discovery
 pi -e ./packages/pi-shell
 ```
 
-Run `npm run hooks:install` once per clone to install [prek](https://prek.j178.dev/)'s `commit-msg` hook. It checks [Conventional Commits](https://www.conventionalcommits.org/) before Git creates the commit, for example `fix(browser): handle stale element refs`. See `committed.toml` for allowed types.
+Run `npm run hooks:install` once per clone (or again if you only installed the commit message hook) to install both [prek](https://prek.j178.dev/) hooks:
+
+- `pre-commit` runs [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) on staged `README.md` files at any depth, using the rules in the root `package.json`. Run `npm exec -- prek run markdownlint-cli2 --all-files` to check every tracked README.
+- `commit-msg` checks [Conventional Commits](https://www.conventionalcommits.org/), for example `fix(browser): handle stale element refs`. See `committed.toml` for allowed types.
 
 Each workspace declares its own Pi entry point and runtime dependencies. Running `npm ci` without a workspace filter installs dependencies for every package, including Chromium.
 
