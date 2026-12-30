@@ -1,0 +1,8 @@
+flowchart LR
+    Call[Tool call] --> Rules[Guardrails and rules]
+    Rules -->|Unsure| Judge[Optional model judge]
+    Rules -->|Ask| Review[Human, ACP or A2A]
+    Judge -->|Undecided or skipped| Review
+    Rules -->|Allow or deny| Result[Run or block]
+    Judge -->|Allow or deny| Result
+    Review --> Result
