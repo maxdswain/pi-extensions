@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/maxdswain/pi-extensions/compare/pi-permissions-v0.1.1...pi-permissions-v0.1.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **permissions:** pin the npm diagram to the original left-to-right layout ([72ec072](https://github.com/maxdswain/pi-extensions/commit/72ec07261b7c376947e90479b4996a0c1ab0a33a))
+
 ## [0.1.1](https://github.com/maxdswain/pi-extensions/compare/pi-permissions-v0.1.0...pi-permissions-v0.1.1) (2026-12-30)
 
 
