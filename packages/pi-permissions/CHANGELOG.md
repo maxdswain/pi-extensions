@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/maxdswain/pi-extensions/compare/pi-permissions-v0.1.0...pi-permissions-v0.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **permissions:** render the decision flow on npm ([06f13f6](https://github.com/maxdswain/pi-extensions/commit/06f13f672d8f4a3fa6551f771bd3c0c9e78f8012))
+
 ## 0.1.0 (2026-12-23)
 
 ### Features
