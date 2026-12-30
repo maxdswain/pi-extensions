@@ -52,7 +52,7 @@ In a Git checkout, ask Pi: **“Run `git status`, then read `README.md`.”** Th
 
 ## Decision flow
 
-![Local rules decide first. Unsure calls go to the optional judge. Explicit asks and unresolved calls go to a human, ACP or A2A reviewer.](https://raw.githubusercontent.com/maxdswain/pi-extensions/main/packages/pi-permissions/decision-flow.png)
+![Local rules decide first. Unsure calls go to the optional judge. Explicit asks and unresolved calls go to a human, ACP or A2A reviewer.](https://raw.githubusercontent.com/maxdswain/pi-extensions/06f13f672d8f4a3fa6551f771bd3c0c9e78f8012/packages/pi-permissions/decision-flow.png)
 
 1. **Local rules first.** Guardrails and tool policies can veto a call. Neither a judge nor a reviewer can override a veto. A permission `allow` or `deny` ends evaluation. An explicit `ask` goes straight to the final reviewer.
 2. **Optional model judge.** Only undecided calls reach the judge. It can allow, deny or return `unsure`. If the judge is absent, times out, fails or returns an invalid answer, the final reviewer decides.
